@@ -1,4 +1,4 @@
-import type { FileNode, SettingsJson, DiffResult, PipelineItem, ProjectEntry } from '../types';
+import type { FileNode, SettingsJson, DiffResult, PipelineItem, ProjectsResponse } from '../types';
 
 const BASE_URL = '/api';
 
@@ -79,7 +79,7 @@ export async function fetchPipelineItems(
   return handleResponse(res);
 }
 
-export async function fetchProjects(): Promise<{ projects: ProjectEntry[] }> {
+export async function fetchProjects(): Promise<ProjectsResponse> {
   const res = await fetch(`${BASE_URL}/projects`);
   return handleResponse(res);
 }

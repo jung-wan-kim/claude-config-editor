@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchProjects } from '../lib/claude-fs';
-import type { ProjectEntry, Scope } from '../types';
+import type { MemoryBankStatus, ProjectEntry, Scope } from '../types';
 
 interface ScopeToggleProps {
   scope: Scope;
@@ -13,26 +13,52 @@ export function ScopeToggle({ scope, onScopeChange, projectPath, onProjectPathCh
   const [projects, setProjects] = useState<ProjectEntry[]>([]);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isLoadingProjects, setIsLoadingProjects] = useState(false);
+  const [projectsError, setProjectsError] = useState<string | null>(null);
+  const [projectsNote, setProjectsNote] = useState<string | null>(null);
+  const [memoryBankStatus, setMemoryBankStatus] = useState<MemoryBankStatus | null>(null);
+  const [fetchSeq, setFetchSeq] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const loadProjects = useCallback(async () => {
-    setIsLoadingProjects(true);
+  // silent: memory-bank 통계를 기다리는 재조회 — 'Loading projects...' 깜빡임 없이 목록만 갱신
+  const loadProjects = useCallback(async (silent = false) => {
+    if (!silent) setIsLoadingProjects(true);
     try {
       const result = await fetchProjects();
       setProjects(result.projects);
-    } catch {
-      setProjects([]);
+      setProjectsError(null);
+      const { claude, memoryBank } = result.sources;
+      setMemoryBankStatus(memoryBank.status);
+      const notes: string[] = [];
+      if (claude.error) notes.push(claude.error);
+      if (memoryBank.status === 'loading' || memoryBank.status === 'idle') {
+        notes.push('Computing memory-bank stats — showing Claude Code projects first');
+      } else if (memoryBank.status === 'error') {
+        notes.push(`memory-bank stats unavailable: ${memoryBank.error ?? 'unknown error'}`);
+      } else if (memoryBank.status === 'missing') {
+        notes.push('memory-bank DB not found — showing Claude Code projects only');
+      }
+      setProjectsNote(notes.length > 0 ? notes.join(' · ') : null);
+    } catch (e) {
+      // 실패를 빈 목록으로 숨기지 않는다 — 이유를 그대로 보여준다
+      setProjectsError(e instanceof Error ? e.message : String(e));
     } finally {
-      setIsLoadingProjects(false);
+      if (!silent) setIsLoadingProjects(false);
+      setFetchSeq((n) => n + 1);
     }
   }, []);
 
+  // 열 때마다 새로 받는다(서버가 캐시하므로 가볍다)
   useEffect(() => {
-    if (scope === 'project' && isDropdownOpen && projects.length === 0) {
-      loadProjects();
-    }
-  }, [scope, isDropdownOpen, projects.length, loadProjects]);
+    if (isDropdownOpen) void loadProjects();
+  }, [isDropdownOpen, loadProjects]);
+
+  // memory-bank 통계가 준비될 때까지 열려 있는 동안 3초마다 조용히 다시 받는다
+  useEffect(() => {
+    if (!isDropdownOpen || (memoryBankStatus !== 'loading' && memoryBankStatus !== 'idle')) return;
+    const timer = setTimeout(() => void loadProjects(true), 3000);
+    return () => clearTimeout(timer);
+  }, [isDropdownOpen, memoryBankStatus, fetchSeq, loadProjects]);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -48,7 +74,6 @@ export function ScopeToggle({ scope, onScopeChange, projectPath, onProjectPathCh
   const handleScopeChange = (newScope: Scope) => {
     if (newScope === 'project') {
       setIsDropdownOpen(true);
-      if (projects.length === 0) loadProjects();
     } else {
       onScopeChange(newScope);
       onProjectPathChange(null);
@@ -63,8 +88,11 @@ export function ScopeToggle({ scope, onScopeChange, projectPath, onProjectPathCh
     setSearchQuery('');
   };
 
-  const filteredProjects = searchQuery
-    ? projects.filter((p) => p.cwd.toLowerCase().includes(searchQuery.toLowerCase()))
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredProjects = normalizedQuery
+    ? projects.filter(
+        (p) => p.cwd.toLowerCase().includes(normalizedQuery) || p.project.toLowerCase().includes(normalizedQuery)
+      )
     : projects;
 
   const displayPath = projectPath
@@ -157,8 +185,22 @@ export function ScopeToggle({ scope, onScopeChange, projectPath, onProjectPathCh
             {isLoadingProjects && (
               <div className="text-xs text-slate-500 px-4 py-3 animate-pulse">Loading projects...</div>
             )}
-            {!isLoadingProjects && filteredProjects.length === 0 && (
-              <div className="text-xs text-slate-600 px-4 py-3">No projects found</div>
+            {projectsError && (
+              <div role="alert" className="text-xs px-4 py-3" style={{ color: '#fca5a5' }}>
+                Failed to load projects: {projectsError}
+              </div>
+            )}
+            {projectsNote && (
+              <div className="text-[10px] text-slate-500 px-4 py-2" style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
+                {projectsNote}
+              </div>
+            )}
+            {!isLoadingProjects && !projectsError && filteredProjects.length === 0 && (
+              <div className="text-xs text-slate-600 px-4 py-3">
+                {normalizedQuery
+                  ? `No projects match "${searchQuery.trim()}" (${projects.length} total)`
+                  : 'No projects found'}
+              </div>
             )}
             {filteredProjects.map((entry) => {
               const shortPath = entry.cwd.replace(/^\/Users\/[^/]+/, '~');
@@ -182,9 +224,9 @@ export function ScopeToggle({ scope, onScopeChange, projectPath, onProjectPathCh
                     <span className="font-mono text-slate-500 truncate text-[10px]">{shortPath}</span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-slate-600 text-[10px]">
-                      {entry.exchangeCount} exchanges
-                    </span>
+                    {entry.exchangeCount !== null && (
+                      <span className="text-slate-600 text-[10px]">{entry.exchangeCount} exchanges</span>
+                    )}
                   </div>
                 </button>
               );

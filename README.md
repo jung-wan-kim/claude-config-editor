@@ -30,12 +30,12 @@ Edit environment variables, permissions, and raw JSON with visual UI.
 
 ## Prerequisites
 
-### memory-bank Plugin (Required)
+### memory-bank Plugin (Optional)
 
-The **[memory-bank](https://github.com/jung-wan-kim/memory-bank)** plugin must be installed to retrieve the project list.
-Config Editor reads project metadata from memory-bank's SQLite DB (`~/.config/superpowers/conversation-index/db.sqlite`).
+The Project scope list is built from the projects Claude Code knows (`~/.claude.json`). If the **[memory-bank](https://github.com/jung-wan-kim/memory-bank)** plugin is installed, its conversation index adds exchange counts and older projects.
+memory-bank stats are read from its SQLite DB (`~/.config/superpowers/conversation-index/db.sqlite`) in the background and cached for 5 minutes.
 
-Without memory-bank, the project list cannot be loaded when switching to Project scope.
+Without memory-bank, Project scope still lists Claude Code projects (without exchange counts).
 
 ```bash
 # Install memory-bank plugin in Claude Code

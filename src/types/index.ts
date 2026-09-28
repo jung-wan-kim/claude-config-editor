@@ -75,10 +75,21 @@ export interface PipelineItem {
   description?: string;
 }
 
-// Memory-bank project entry
+// Project entry — Claude Code 프로젝트 목록(~/.claude.json)과 memory-bank 대화 색인을 합친 결과
 export interface ProjectEntry {
   cwd: string;
   project: string;
-  lastAccessed: string;
-  exchangeCount: number;
+  lastAccessed: string | null;
+  exchangeCount: number | null; // memory-bank 통계가 아직 없거나 그 프로젝트가 색인에 없으면 null
+  sources: Array<'claude' | 'memory-bank'>;
+}
+
+export type MemoryBankStatus = 'idle' | 'loading' | 'ready' | 'error' | 'missing';
+
+export interface ProjectsResponse {
+  projects: ProjectEntry[];
+  sources: {
+    claude: { count: number; error?: string };
+    memoryBank: { status: MemoryBankStatus; count: number; updatedAt?: string; error?: string };
+  };
 }

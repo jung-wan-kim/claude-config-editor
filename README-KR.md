@@ -30,12 +30,12 @@ Hooks, Agents, Skills, Rules, Settings를 직관적인 인터페이스로 관리
 
 ## 사전 요구사항
 
-### memory-bank 플러그인 (필수)
+### memory-bank 플러그인 (선택)
 
-프로젝트 목록 조회를 위해 **[memory-bank](https://github.com/jung-wan-kim/memory-bank)** 플러그인이 반드시 설치되어 있어야 합니다.
-Config Editor는 memory-bank의 SQLite DB(`~/.config/superpowers/conversation-index/db.sqlite`)에서 프로젝트 메타데이터를 읽어옵니다.
+Project 스코프의 프로젝트 목록은 Claude Code가 아는 프로젝트(`~/.claude.json`)로 만듭니다. **[memory-bank](https://github.com/jung-wan-kim/memory-bank)** 플러그인이 설치되어 있으면 그 대화 색인에서 대화 수와 더 오래된 프로젝트가 더해집니다.
+memory-bank 통계는 SQLite DB(`~/.config/superpowers/conversation-index/db.sqlite`)에서 백그라운드로 읽어 5분간 캐시합니다.
 
-memory-bank가 설치되지 않은 경우 Project 스코프 전환 시 프로젝트 목록을 불러올 수 없습니다.
+memory-bank가 없어도 Project 스코프에서 Claude Code 프로젝트 목록은 표시됩니다(대화 수 제외).
 
 ```bash
 # Claude Code에서 memory-bank 플러그인 설치

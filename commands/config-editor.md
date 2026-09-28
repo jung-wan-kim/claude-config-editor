@@ -29,5 +29,5 @@ npm start
 
 ## Important
 
-- Requires **memory-bank** plugin for project list functionality
+- Project list comes from Claude Code (`~/.claude.json`); the **memory-bank** plugin, if installed, adds exchange counts and older projects
 - Both servers run concurrently via a single `npm start` command
